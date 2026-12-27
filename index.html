@@ -43,19 +43,22 @@ footer{text-align:center;color:#7f8bab;margin:25px 0;font-size:12px}
 @media(max-width:650px){.features{grid-template-columns:1fr}}
 </style>
 </head>
+
 <body>
 <main>
+
 <header>
  <div class="brand">✦ FORCLY AI</div>
- <div class="tag">IMAGE UPSCALER</div>
+ <div class="tag">AI IMAGE UPSCALER</div>
 </header>
 
 <section class="hero">
  <h1>Make Every Pixel Powerful.</h1>
- <p>Upload your image, choose 2× or 4×, and download your enlarged image.</p>
+ <p>Upload your image, choose 2× or 4×, and download your AI enhanced image.</p>
 </section>
 
 <section class="panel">
+
  <label class="drop" for="image">
   <div id="empty">
    <div style="font-size:42px">⇧</div>
@@ -69,16 +72,16 @@ footer{text-align:center;color:#7f8bab;margin:25px 0;font-size:12px}
 
  <label for="scale">Upscale level</label>
  <select id="scale">
-  <option value="2">2× Upscale</option>
-  <option value="4">4× Upscale</option>
+  <option value="2">2× AI Upscale</option>
+  <option value="4">4× AI Upscale</option>
  </select>
 
- <button id="go" disabled>Start Upscale ↗</button>
+ <button id="go" disabled>Start AI Upscale ↗</button>
  <div id="status" class="status">Choose an image to begin.</div>
 
  <div class="result" id="result" hidden>
-  <h3>Processed Image</h3>
-  <img id="output" alt="Upscaled image">
+  <h3>AI Processed Image</h3>
+  <img id="output" alt="AI Upscaled image">
   <button id="download">Download PNG ↓</button>
  </div>
 
@@ -87,131 +90,157 @@ footer{text-align:center;color:#7f8bab;margin:25px 0;font-size:12px}
 
 <section class="features">
  <div class="feature">✧ <b>Easy Upload</b><span>Simple image selection.</span></div>
- <div class="feature">◈ <b>2× / 4×</b><span>Choose enlargement level.</span></div>
+ <div class="feature">◈ <b>2× / 4× AI</b><span>AI image enlargement.</span></div>
  <div class="feature">⌁ <b>PNG Download</b><span>Save your processed image.</span></div>
 </section>
 
 <footer>
- Forcly AI · Browser-based resize prototype · AI engine not yet connected
+ Forcly AI · Real-ESRGAN AI Engine
 </footer>
+
 </main>
 
+<!-- Load the AI engine first -->
+<script src="./forcly-ai-engine.js"></script>
+
 <script>
-const input=document.getElementById("image");
-const preview=document.getElementById("preview");
-const empty=document.getElementById("empty");
-const go=document.getElementById("go");
-const status=document.getElementById("status");
-const output=document.getElementById("output");
-const result=document.getElementById("result");
-const download=document.getElementById("download");
-const reset=document.getElementById("reset");
+const input = document.getElementById("image");
+const preview = document.getElementById("preview");
+const empty = document.getElementById("empty");
+const go = document.getElementById("go");
+const status = document.getElementById("status");
+const output = document.getElementById("output");
+const result = document.getElementById("result");
+const download = document.getElementById("download");
+const reset = document.getElementById("reset");
+const scaleSelect = document.getElementById("scale");
 
-let originalImage=null;
-let outputBlob=null;
-let originalURL=null;
-let outputURL=null;
+let originalImage = null;
+let outputBlob = null;
+let originalURL = null;
+let outputURL = null;
 
-input.addEventListener("change",()=>{
- const file=input.files[0];
- if(!file)return;
+input.addEventListener("change", () => {
+ const file = input.files[0];
+ if (!file) return;
 
- if(file.size>10*1024*1024){
-  status.textContent="File exceeds 10 MB. Choose a smaller image.";
-  input.value="";
+ if (file.size > 10 * 1024 * 1024) {
+  status.textContent = "File exceeds 10 MB. Choose a smaller image.";
+  input.value = "";
   return;
  }
 
- if(originalURL)URL.revokeObjectURL(originalURL);
- originalURL=URL.createObjectURL(file);
+ if (originalURL) URL.revokeObjectURL(originalURL);
+ originalURL = URL.createObjectURL(file);
 
- const img=new Image();
- img.onload=()=>{
-  originalImage=img;
-  preview.src=originalURL;
-  preview.hidden=false;
-  empty.hidden=true;
-  go.disabled=false;
-  result.hidden=true;
-  status.textContent=`Selected: ${file.name} · ${img.width} × ${img.height}`;
+ const img = new Image();
+
+ img.onload = () => {
+  originalImage = img;
+  preview.src = originalURL;
+  preview.hidden = false;
+  empty.hidden = true;
+  go.disabled = false;
+  result.hidden = true;
+
+  status.textContent =
+   `Selected: ${file.name} · ${img.width} × ${img.height}`;
  };
- img.onerror=()=>{
-  status.textContent="Could not read this image. Try another file.";
+
+ img.onerror = () => {
+  status.textContent = "Could not read this image. Try another image.";
  };
- img.src=originalURL;
+
+ img.src = originalURL;
 });
 
-go.addEventListener("click",()=>{
- if(!originalImage)return;
+go.addEventListener("click", async () => {
+ const file = input.files[0];
 
- const scale=Number(document.getElementById("scale").value);
- const width=originalImage.naturalWidth*scale;
- const height=originalImage.naturalHeight*scale;
+ if (!file || !originalImage) return;
 
- if(width*height>40000000){
-  status.textContent="Image is too large for this browser. Try a smaller image or 2×.";
+ if (!window.ForclyAIEngine) {
+  status.textContent =
+   "AI Engine not loaded. Check forcly-ai-engine.js upload.";
   return;
  }
 
- go.disabled=true;
- status.textContent="Processing image in your browser...";
+ const scale = Number(scaleSelect.value);
 
- setTimeout(()=>{
-  try{
-   const canvas=document.createElement("canvas");
-   canvas.width=width;
-   canvas.height=height;
+ go.disabled = true;
+ reset.disabled = true;
+ result.hidden = true;
 
-   const ctx=canvas.getContext("2d");
-   ctx.imageSmoothingEnabled=true;
-   ctx.imageSmoothingQuality="high";
-   ctx.drawImage(originalImage,0,0,width,height);
+ status.textContent = "Starting AI engine...";
 
-   canvas.toBlob(blob=>{
-    if(!blob){
-     status.textContent="Image processing failed. Try another image.";
-     go.disabled=false;
-     return;
-    }
+ try {
+  const aiResult = await window.ForclyAIEngine.upscale(file, {
+   scale: scale,
 
-    outputBlob=blob;
-    if(outputURL)URL.revokeObjectURL(outputURL);
-    outputURL=URL.createObjectURL(blob);
-    output.src=outputURL;
-    result.hidden=false;
-    status.textContent=`Done! New dimensions: ${width} × ${height}`;
-    go.disabled=false;
-   },"image/png");
+   onProgress: (progress) => {
+    status.textContent =
+     `${progress.message} · ${progress.percent}%`;
+   }
+  });
 
-  }catch(error){
-   status.textContent="Processing failed. Try a smaller image.";
-   go.disabled=false;
+  outputBlob = aiResult.blob;
+
+  if (outputURL) URL.revokeObjectURL(outputURL);
+
+  outputURL = URL.createObjectURL(outputBlob);
+
+  output.src = outputURL;
+  result.hidden = false;
+
+  status.textContent =
+   `AI Complete! ${aiResult.width} × ${aiResult.height}`;
+
+  if (aiResult.resizedInput) {
+   status.textContent +=
+    " · Input was reduced to fit memory limits.";
   }
- },50);
+
+ } catch (error) {
+  console.error(error);
+
+  status.textContent =
+   "AI processing failed: " +
+   (error.message || "Please try again.");
+
+ } finally {
+  go.disabled = false;
+  reset.disabled = false;
+ }
 });
 
-download.addEventListener("click",()=>{
- if(!outputBlob)return;
- const link=document.createElement("a");
- link.href=outputURL;
- link.download="forcly-ai-upscaled.png";
- link.click();
+download.addEventListener("click", () => {
+ if (!outputBlob) return;
+
+ window.ForclyAIEngine.download(
+  { blob: outputBlob },
+  "forcly-ai-upscaled.png"
+ );
 });
 
-reset.addEventListener("click",()=>{
- input.value="";
- originalImage=null;
- outputBlob=null;
- preview.hidden=true;
- empty.hidden=false;
- result.hidden=true;
- go.disabled=true;
- status.textContent="Choose an image to begin.";
- if(originalURL)URL.revokeObjectURL(originalURL);
- if(outputURL)URL.revokeObjectURL(outputURL);
- originalURL=null;
- outputURL=null;
+reset.addEventListener("click", () => {
+ input.value = "";
+ originalImage = null;
+ outputBlob = null;
+
+ preview.hidden = true;
+ empty.hidden = false;
+ result.hidden = true;
+ go.disabled = true;
+
+ status.textContent = "Choose an image to begin.";
+
+ if (originalURL) URL.revokeObjectURL(originalURL);
+ if (outputURL) URL.revokeObjectURL(outputURL);
+
+ originalURL = null;
+ outputURL = null;
 });
 </script>
+
 </body>
 </html>
