@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><title>Forcly AI — Image Upscaler</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--line:#26344d;--muted:#9aa9c1;--accent:#7c9cff;--accent2:#8b5cf6;--good:#54d6a0;--bad:#ff8c9b}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#182541 0,#090d18 58%);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#eef3ff;min-height:100vh}.wrap{max-width:900px;margin:auto;padding:28px 16px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.brand{font-size:24px;font-weight:800;letter-spacing:-.7px}.brand span{color:var(--accent)}.ver{font-size:12px;color:#c4d1ff;border:1px solid #394b75;padding:5px 9px;border-radius:30px}.hero{text-align:center;margin:24px 0 26px}.hero h1{font-size:clamp(27px,5vw,40px);line-height:1.12;margin:0 0 10px}.hero p{color:var(--muted);margin:0}.panel{background:linear-gradient(160deg,#141f33,#0f1726);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 18px 60px #0005}.drop{border:1.5px dashed #52658b;border-radius:16px;padding:28px 16px;text-align:center;background:#0b1322;cursor:pointer;transition:.2s}.drop.drag{border-color:var(--accent);background:#182441}.drop strong{display:block;font-size:17px;margin:8px 0 3px}.muted{color:var(--muted);font-size:13px}.hidden{display:none!important}.preview{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.preview figure{margin:0;min-width:0}.preview img{width:100%;height:220px;object-fit:contain;background:#080d17;border:1px solid var(--line);border-radius:12px}.preview figcaption{font-size:12px;color:var(--muted);margin:6px 2px;overflow-wrap:anywhere}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.field label{display:block;color:#c4d0e4;font-size:13px;margin-bottom:7px}.field select{width:100%;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0b1322;color:white;font:inherit}.btnrow{display:flex;gap:10px;margin-top:16px}.btn{border:0;border-radius:12px;padding:13px 18px;font:700 14px system-ui;cursor:pointer;flex:1;color:white;background:linear-gradient(100deg,var(--accent),var(--accent2))}.btn.secondary{background:#202d43;border:1px solid #34445f}.btn:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:14px;padding:12px 14px;border-radius:11px;background:#0a1220;color:#b8c7df;font-size:13px;min-height:44px;overflow-wrap:anywhere}.status.good{color:var(--good)}.status.bad{color:var(--bad)}.progress{height:7px;background:#26344b;border-radius:20px;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--good));transition:width .2s}.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.fact{background:#0b1322;border:1px solid var(--line);padding:12px;border-radius:12px}.fact b{display:block;font-size:15px}.fact span{font-size:11px;color:var(--muted)}.note{font-size:12px;color:var(--muted);margin:18px 2px 0}.footer{text-align:center;color:#71809b;font-size:12px;margin-top:22px}@media(max-width:600px){.preview{grid-template-columns:1fr}.preview img{height:190px}.controls{grid-template-columns:1fr}.panel{padding:14px}.facts{grid-template-columns:1fr 1fr}.facts .fact:last-child{grid-column:span 2}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div class="brand">Forcly <span>AI</span></div><div class="ver">SMART PROCESSING · V2</div></header>
+<section class="hero"><h1>Make your images larger</h1><p>AI-powered image enhancement with 2× and 4× upscaling.</p></section>
+<section class="panel">
+<div id="drop" class="drop" role="button" tabindex="0"><div style="font-size:30px">＋</div><strong>Choose an image or drop it here</strong><div class="muted">JPG, PNG or WebP · Maximum input file 30 MB</div><input id="file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden"></div>
+<div id="preview" class="preview hidden"><figure><img id="before" alt="Original image"><figcaption id="beforeInfo">Original image</figcaption></figure><figure><img id="after" alt="Processed image"><figcaption id="afterInfo">Processed preview</figcaption></figure></div>
+<div class="controls"><div class="field"><label for="scale">Output scale</label><select id="scale"><option value="2">2×</option><option value="4">4×</option></select></div><div class="field"><label for="format">Download format</label><select id="format"><option value="image/png">PNG</option><option value="image/jpeg">JPEG (smaller file)</option></select></div></div>
+<div class="btnrow"><button id="run" class="btn" disabled>Start processing</button><button id="reset" class="btn secondary">Reset</button></div>
+<div id="status" class="status" aria-live="polite">Upload an image to begin. AI model is downloaded on first processing.</div><div class="progress"><div id="bar" class="bar"></div></div>
+<div class="facts"><div class="fact"><b id="inputSize">—</b><span>Input dimensions</span></div><div class="fact"><b id="outputSize">—</b><span>Estimated output</span></div><div class="fact"><b id="megapixels">—</b><span>Output megapixels</span></div></div>
+<div class="btnrow"><button id="download" class="btn" disabled>Download image</button></div>
+<p class="note"><b>Important:</b> AI enhancement uses Real-ESRGAN x4v3 in your browser. The first run downloads the AI runtime and model. Processing happens on your device; output is capped at 40 MP and 8192 px per edge to reduce crashes. AI upscaling can improve detail, but it cannot guarantee Adobe Stock acceptance.</p>
+</section><div class="footer">Forcly AI · Browser-based prototype</div></main>
+<script src="./forcly-ai-engine.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const fileInput=$('file'),drop=$('drop'),run=$('run'),reset=$('reset'),download=$('download'),scale=$('scale'),format=$('format'),status=$('status'),bar=$('bar');
+let source=null,sourceUrl=null,resultBlob=null,resultUrl=null,sourceName='image',busy=false;
+const MAX_OUTPUT_MP=40,MAX_OUTPUT_EDGE=8192,MAX_INPUT_BYTES=30*1024*1024;
+function say(msg,type=''){status.textContent=msg;status.className='status '+type}
+function mp(w,h){return (w*h/1e6).toFixed(2)+' MP'}
+function cleanupResult(){if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=null;resultBlob=null;download.disabled=true;$('after').removeAttribute('src');$('afterInfo').textContent='Processed preview';bar.style.width='0%'}
+function clearAll(){cleanupResult();if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=null;source=null;fileInput.value='';$('preview').classList.add('hidden');$('inputSize').textContent='—';$('outputSize').textContent='—';$('megapixels').textContent='—';run.disabled=true;say('Upload an image to begin.')}
+function estimate(){if(!source)return;const s=Number(scale.value),w=source.naturalWidth*s,h=source.naturalHeight*s,px=w*h;$('outputSize').textContent=w+' × '+h;$('megapixels').textContent=mp(w,h);const over=px>MAX_OUTPUT_MP*1e6||w>MAX_OUTPUT_EDGE||h>MAX_OUTPUT_EDGE;run.disabled=over||busy;say(over?`Estimated output ${w} × ${h} (${mp(w,h)}) exceeds this browser engine's safety limit. Choose a smaller source or 2×.`:`Ready for AI enhancement: ${w} × ${h} (${mp(w,h)}).` ,over?'bad':'')}
+function loadFile(f){if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type)){say('Please choose a JPG, PNG or WebP image.','bad');return}if(f.size>MAX_INPUT_BYTES){say('This file is larger than 30 MB. Please choose a smaller file.','bad');return}cleanupResult();if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(f);sourceName=(f.name||'image').replace(/\.[^.]+$/,'');const img=new Image();img.onload=()=>{source=img;$('before').src=sourceUrl;$('beforeInfo').textContent=`${img.naturalWidth} × ${img.naturalHeight} · ${mp(img.naturalWidth,img.naturalHeight)}`;$('inputSize').textContent=img.naturalWidth+' × '+img.naturalHeight;$('preview').classList.remove('hidden');estimate()};img.onerror=()=>say('The image could not be opened. Try another file.','bad');img.src=sourceUrl}
+drop.addEventListener('click',()=>fileInput.click());drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput.click()}});
+fileInput.addEventListener('change',e=>loadFile(e.target.files[0]));
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));
+drop.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+scale.addEventListener('change',()=>{cleanupResult();estimate()});
+run.addEventListener('click',async()=>{
+ if(!source||busy)return;
+ if(!window.ForclyAIEngine||typeof window.ForclyAIEngine.upscale!=='function'){say('AI Engine not loaded. Check forcly-ai-engine.js upload and its filename.','bad');return}
+ cleanupResult();
+ const factor=Number(scale.value),w=source.naturalWidth*factor,h=source.naturalHeight*factor;
+ if(w*h>MAX_OUTPUT_MP*1e6||w>MAX_OUTPUT_EDGE||h>MAX_OUTPUT_EDGE){say('Output exceeds the current safety limits. Please choose 2× or a smaller image.','bad');return}
+ busy=true;run.disabled=true;scale.disabled=true;format.disabled=true;reset.disabled=true;bar.style.width='2%';say('Starting AI engine…');
+ try{
+   const file=fileInput.files[0];
+   const result=await window.ForclyAIEngine.upscale(file,{scale:factor,onProgress:p=>{bar.style.width=(p.percent||0)+'%';say(p.message||'AI processing…')}});
+   resultBlob=result.blob;
+   if(format.value==='image/jpeg'){
+     const tempUrl=URL.createObjectURL(resultBlob);
+     try{
+       const outImg=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Could not prepare JPEG conversion.'));im.src=tempUrl});
+       const cv=document.createElement('canvas');cv.width=result.width;cv.height=result.height;
+       const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(outImg,0,0);
+       resultBlob=await new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(new Error('JPEG encoding failed.')),'image/jpeg',0.92));
+       cv.width=1;cv.height=1;
+     }finally{URL.revokeObjectURL(tempUrl)}
+   }
+   resultUrl=URL.createObjectURL(resultBlob);
+   $('after').src=resultUrl;
+   $('afterInfo').textContent=`${result.width} × ${result.height} · ${mp(result.width,result.height)} · ${(resultBlob.size/1024/1024).toFixed(1)} MB`;
+   $('preview').classList.remove('hidden');download.disabled=false;bar.style.width='100%';
+   say(`AI enhancement complete. ${result.width} × ${result.height} (${mp(result.width,result.height)}).${result.resizedInput?' Note: input was reduced to stay within device limits.':''}`,'good');
+ }catch(err){cleanupResult();say((err&&err.message?err.message:'AI processing failed.')+' Try a smaller image or a desktop browser.','bad')}
+ finally{busy=false;scale.disabled=false;format.disabled=false;reset.disabled=false;estimate()}
+});
+download.addEventListener('click',()=>{if(!resultUrl)return;const a=document.createElement('a');a.href=resultUrl;a.download=`${sourceName}_${scale.value}x.${format.value==='image/png'?'png':'jpg'}`;document.body.appendChild(a);a.click();a.remove()});
+reset.addEventListener('click',clearAll);
+})();
+</script></body></html>
