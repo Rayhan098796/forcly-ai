@@ -1,19 +1,20 @@
 /*
  * Forcly AI — Real-ESRGAN General x4v3 browser engine
- * Output options: 2x (AI x4 inference then high-quality downsample) and 4x.
+ * Scale choices: 2x and 4x, with separate output bounds.
  * API: window.ForclyAIEngine.upscale(file, { scale: 2|4, onProgress })
- * Returns: { blob, width, height, originalWidth, originalHeight, scale, resizedInput }
- *
- * Practical limits are enforced to reduce browser crashes. Processing occurs locally
- * in the browser after model/runtime downloads; very large images may need a desktop.
  */
 (function (global) {
   'use strict';
 
   const MODEL_URL = 'https://huggingface.co/skillsafe-ai/realesr-general-x4v3/resolve/main/model.onnx';
   const ORT_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.min.js';
-  const MAX_OUTPUT_MP = 40;
-  const MAX_OUTPUT_EDGE = 8192;
+
+  // Maximum output bounding dimensions, preserving the input aspect ratio.
+  const OUTPUT_LIMITS = {
+    2: { width: 3000, height: 6000, megapixels: 18 },
+    4: { width: 6000, height: 12000, megapixels: 72 }
+  };
+
   const MAX_INPUT_BYTES = 30 * 1024 * 1024;
   const TILE = 192;
   const OVERLAP = 16;
@@ -61,7 +62,7 @@
             executionProviders: ['webgpu', 'wasm'],
             graphOptimizationLevel: 'all'
           });
-        } catch (webgpuError) {
+        } catch (_) {
           return await ort.InferenceSession.create(MODEL_URL, {
             executionProviders: ['wasm'],
             graphOptimizationLevel: 'all'
@@ -115,7 +116,6 @@
   function tensorToImageData(tensor) {
     const dims = tensor.dims;
     if (!dims || dims.length < 3) throw new Error('AI model returned an unexpected tensor shape.');
-    // Real-ESRGAN x4v3 commonly returns NCHW [1,3,H,W].
     let channels, width, height, layout;
     if (dims.length === 4 && dims[1] >= 3 && dims[1] <= 4) {
       channels = dims[1]; height = dims[2]; width = dims[3]; layout = 'nchw';
@@ -170,15 +170,16 @@
     const originalHeight = image.naturalHeight;
     if (!originalWidth || !originalHeight) throw new Error('Image dimensions could not be read.');
 
-    // Enforce requested output bounds; preserve aspect ratio when reduction is necessary.
-    const maxPixels = MAX_OUTPUT_MP * 1000000;
-    const maxInputPixels = Math.floor(maxPixels / (scale * scale));
+    const limit = OUTPUT_LIMITS[scale];
+    const maxPixels = limit.megapixels * 1000000;
+    const requestedScale = scale;
     const ratio = Math.min(
       1,
-      Math.sqrt(maxInputPixels / (originalWidth * originalHeight)),
-      MAX_OUTPUT_EDGE / (originalWidth * scale),
-      MAX_OUTPUT_EDGE / (originalHeight * scale)
+      Math.sqrt(maxPixels / (originalWidth * originalHeight * requestedScale * requestedScale)),
+      limit.width / (originalWidth * requestedScale),
+      limit.height / (originalHeight * requestedScale)
     );
+
     const inputWidth = Math.max(1, Math.floor(originalWidth * ratio));
     const inputHeight = Math.max(1, Math.floor(originalHeight * ratio));
     const sourcePair = makeCanvas(inputWidth, inputHeight, true);
@@ -188,7 +189,6 @@
 
     const aiWidth = inputWidth * MODEL_SCALE;
     const aiHeight = inputHeight * MODEL_SCALE;
-    // Intermediate canvas is always 4x because the model itself is x4.
     const aiPair = makeCanvas(aiWidth, aiHeight, false);
     report(onProgress, 4, 'Loading AI model (first run downloads the model)');
 
@@ -249,7 +249,6 @@
     const height = outputCanvas.height;
     report(onProgress, 100, 'Finished');
 
-    // release source and any image/canvas memory not needed for returned Blob
     sourcePair.canvas.width = 1;
     sourcePair.canvas.height = 1;
     return {
